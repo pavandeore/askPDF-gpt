@@ -1,7 +1,12 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { FileText, Upload, Send, Loader2, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { useState } from 'react'
+import { FileText, Upload, Send, Loader2, CheckCircle2, X } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
+import { toast } from 'sonner'
 
 export default function Home() {
   const [file, setFile] = useState(null)
@@ -9,203 +14,205 @@ export default function Home() {
   const [answer, setAnswer] = useState('')
   const [loading, setLoading] = useState(false)
   const [progress, setProgress] = useState(0)
-  const [status, setStatus] = useState(null)
 
   const handleFileChange = (e) => {
     const selectedFile = e.target.files?.[0]
     if (!selectedFile) return
 
     if (selectedFile.type !== 'application/pdf') {
-      setStatus({ type: 'error', message: 'Please upload a PDF file only.' })
+      toast.error('Please upload a PDF file only.')
       return
     }
 
     if (selectedFile.size > 5 * 1024 * 1024) {
-      setStatus({ type: 'error', message: 'File size must be less than 5MB.' })
+      toast.error('File size must be less than 5MB.')
       return
     }
 
     setFile(selectedFile)
-    setStatus({ type: 'success', message: `Uploaded: ${selectedFile.name}` })
+    toast.success(`Uploaded: ${selectedFile.name}`)
+  }
+
+  const removeFile = () => {
+    setFile(null)
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!file || !question.trim()) {
-      setStatus({ type: 'error', message: 'Please upload a PDF and enter a question.' })
+      toast.error('Please upload a PDF and enter a question.')
       return
     }
 
     setLoading(true)
     setAnswer('')
-    setStatus({ type: 'info', message: 'Processing your question...' })
     setProgress(0)
 
-    // Simulated progress (just visual)
-    const interval = setInterval(() => {
-      setProgress((old) => (old < 90 ? old + 10 : old))
-    }, 300)
+    const interval = setInterval(() => setProgress((old) => (old < 90 ? old + 10 : old)), 300)
 
     try {
       const formData = new FormData()
       formData.append('file', file)
       formData.append('question', question)
 
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        body: formData,
-      })
-
+      const response = await fetch('/api/chat', { method: 'POST', body: formData })
       const data = await response.json()
       clearInterval(interval)
       setProgress(100)
 
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to process request')
-      }
-
+      if (!response.ok) throw new Error(data.error || 'Failed to process request')
       setAnswer(data.answer)
-      setStatus({ type: 'success', message: 'Got an answer from your PDF!' })
+      toast.success('Got an answer from your PDF!')
     } catch (err) {
-      setStatus({ type: 'error', message: err.message || 'Something went wrong.' })
+      toast.error(err.message || 'Something went wrong.')
     } finally {
       setLoading(false)
       setTimeout(() => setProgress(0), 1000)
     }
   }
 
-  // Auto-hide success/info messages
-  useEffect(() => {
-    if (status?.type !== 'error') {
-      const timer = setTimeout(() => setStatus(null), 4000)
-      return () => clearTimeout(timer)
-    }
-  }, [status])
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 py-10 px-4">
-      <div className="max-w-3xl mx-auto">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 flex items-center justify-center py-8 px-4">
+      <div className="w-full max-w-2xl space-y-6">
         {/* Header */}
-        <div className="text-center mb-10">
-          <h1 className="text-4xl font-bold text-gray-900 flex justify-center items-center gap-2">
-            <FileText className="text-blue-600 w-8 h-8" />
-            PDF Q&A Assistant
-          </h1>
-          <p className="text-gray-600 mt-2">
-            Upload a PDF and ask any question about its contents
-          </p>
+        <div className="text-center space-y-4">
+          <div className="flex justify-center">
+            <div className="relative">
+              <div className="absolute -inset-4 bg-blue-100 rounded-full blur-sm opacity-60"></div>
+              <FileText className="relative w-16 h-16 text-blue-600" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+              AskPDF
+            </h1>
+            <p className="text-gray-600 text-lg">Upload a PDF and ask questions about its content</p>
+          </div>
         </div>
 
-        {/* Card */}
-        <div className="bg-white rounded-2xl shadow-lg p-6 space-y-6 border border-gray-100">
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* File Upload */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Upload PDF (max 5MB)
-              </label>
-              <div className="flex items-center gap-3 border border-gray-300 rounded-lg p-3 hover:bg-gray-50 transition">
-                <Upload className="text-blue-600 w-5 h-5" />
-                <input
-                  type="file"
-                  accept=".pdf"
-                  onChange={handleFileChange}
-                  className="text-sm text-gray-600 cursor-pointer"
+        {/* Main Card */}
+        <Card className="shadow-xl border-0 bg-white/80 backdrop-blur-sm">
+          <CardContent className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* File Upload */}
+              <div className="space-y-3">
+                <label className="block text-sm font-medium text-gray-700">Upload PDF</label>
+                {!file ? (
+                  <div
+                    onDragOver={(e) => e.preventDefault()}
+                    onDragEnter={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      const droppedFile = e.dataTransfer.files?.[0]
+                      if (!droppedFile) return
+
+                      if (droppedFile.type !== 'application/pdf') {
+                        toast.error('Please upload a PDF file only.')
+                        return
+                      }
+
+                      if (droppedFile.size > 5 * 1024 * 1024) {
+                        toast.error('File size must be less than 5MB.')
+                        return
+                      }
+
+                      setFile(droppedFile)
+                      toast.success(`Uploaded: ${droppedFile.name}`)
+                    }}
+                    onClick={() => document.getElementById('fileInput')?.click()}
+                    className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-xl p-6 cursor-pointer hover:border-blue-400 transition-all duration-200 bg-white/50 hover:bg-blue-50/50"
+                  >
+                    <Upload className="w-8 h-8 text-blue-500 mb-2" />
+                    <span className="text-gray-600 font-medium">Click or drag & drop PDF here</span>
+                    <span className="text-sm text-gray-500 mt-1">Max 5MB</span>
+                    <input
+                      type="file"
+                      accept=".pdf"
+                      id="fileInput"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                  </div>
+
+                ) : (
+                  <div className="flex items-center justify-between p-4 bg-green-50 border border-green-200 rounded-lg">
+                    <div className="flex items-center space-x-3">
+                      <FileText className="w-5 h-5 text-green-600" />
+                      <span className="font-medium text-green-800">{file.name}</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={removeFile}
+                      className="h-8 w-8 p-0 hover:bg-red-50"
+                    >
+                      <X className="w-4 h-4 text-red-500" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* Question Input */}
+              <div className="space-y-3">
+                <label className="block text-sm font-medium text-gray-700">Your Question</label>
+                <Input
+                  placeholder="What would you like to know about this PDF?"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  className="h-12 text-base border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                  disabled={loading}
                 />
               </div>
-              {file && (
-                <p className="mt-2 text-sm text-green-600 flex items-center gap-1">
-                  <CheckCircle2 className="w-4 h-4" /> {file.name}
-                </p>
-              )}
-            </div>
 
-            {/* Question Input */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Your Question
-              </label>
-              <input
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="e.g. Summarize the key findings..."
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-              />
-            </div>
-
-            {/* Progress Bar */}
-            {loading && (
-              <div>
-                <div className="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden">
-                  <div
-                    className="bg-blue-600 h-2.5 transition-all duration-300"
-                    style={{ width: `${progress}%` }}
-                  ></div>
+              {/* Progress Bar */}
+              {loading && (
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm text-gray-600">
+                    <span>Processing your question...</span>
+                    <span>{progress}%</span>
+                  </div>
+                  <Progress value={progress} className="h-2 rounded-full bg-gray-200" />
                 </div>
-                <p className="text-sm text-gray-500 mt-2 flex items-center gap-1">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Processing your PDF...
-                </p>
-              </div>
-            )}
-
-            {/* Button */}
-            <button
-              type="submit"
-              disabled={loading}
-              className={`w-full flex justify-center items-center gap-2 py-2.5 px-4 rounded-lg text-white font-medium shadow-md transition ${
-                loading
-                  ? 'bg-blue-400 cursor-not-allowed'
-                  : 'bg-blue-600 hover:bg-blue-700'
-              }`}
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Processing...
-                </>
-              ) : (
-                <>
-                  <Send className="w-4 h-4" /> Ask Question
-                </>
               )}
-            </button>
-          </form>
 
-          {/* Status Message */}
-          {status && (
-            <div
-              className={`flex items-center gap-2 mt-4 text-sm font-medium px-3 py-2 rounded-lg ${
-                status.type === 'success'
-                  ? 'bg-green-50 text-green-700 border border-green-200'
-                  : status.type === 'error'
-                  ? 'bg-red-50 text-red-700 border border-red-200'
-                  : 'bg-blue-50 text-blue-700 border border-blue-200'
-              }`}
-            >
-              {status.type === 'error' ? (
-                <AlertTriangle className="w-4 h-4" />
-              ) : status.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4" />
-              ) : (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              )}
-              {status.message}
-            </div>
-          )}
-        </div>
+              {/* Submit Button */}
+              <Button
+                type="submit"
+                disabled={loading || !file || !question.trim()}
+                className="w-full h-12 text-base font-medium bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4 mr-2" />
+                    Ask Question
+                  </>
+                )}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
 
-        {/* Answer */}
+        {/* Answer Card */}
         {answer && (
-          <div className="mt-8 bg-white rounded-2xl shadow-md p-6 border border-gray-100">
-            <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2 mb-3">
-              <CheckCircle2 className="text-green-600 w-5 h-5" />
-              Answer
-            </h3>
-            <p className="text-gray-700 whitespace-pre-wrap leading-relaxed">
-              {answer}
-            </p>
-          </div>
+          <Card className="shadow-xl border-0 bg-gradient-to-br from-green-50 to-emerald-50 backdrop-blur-sm animate-in fade-in duration-500">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-green-800">
+                <CheckCircle2 className="w-5 h-5" />
+                Answer from your PDF
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="prose prose-green max-w-none">
+                <p className="text-gray-700 leading-relaxed whitespace-pre-wrap">{answer}</p>
+              </div>
+            </CardContent>
+          </Card>
         )}
       </div>
     </div>
