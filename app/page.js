@@ -1,103 +1,213 @@
-import Image from "next/image";
+'use client'
+
+import { useState, useEffect } from 'react'
+import { FileText, Upload, Send, Loader2, CheckCircle2, AlertTriangle } from 'lucide-react'
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.js
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [file, setFile] = useState(null)
+  const [question, setQuestion] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [status, setStatus] = useState(null)
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const handleFileChange = (e) => {
+    const selectedFile = e.target.files?.[0]
+    if (!selectedFile) return
+
+    if (selectedFile.type !== 'application/pdf') {
+      setStatus({ type: 'error', message: 'Please upload a PDF file only.' })
+      return
+    }
+
+    if (selectedFile.size > 5 * 1024 * 1024) {
+      setStatus({ type: 'error', message: 'File size must be less than 5MB.' })
+      return
+    }
+
+    setFile(selectedFile)
+    setStatus({ type: 'success', message: `Uploaded: ${selectedFile.name}` })
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (!file || !question.trim()) {
+      setStatus({ type: 'error', message: 'Please upload a PDF and enter a question.' })
+      return
+    }
+
+    setLoading(true)
+    setAnswer('')
+    setStatus({ type: 'info', message: 'Processing your question...' })
+    setProgress(0)
+
+    // Simulated progress (just visual)
+    const interval = setInterval(() => {
+      setProgress((old) => (old < 90 ? old + 10 : old))
+    }, 300)
+
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('question', question)
+
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        body: formData,
+      })
+
+      const data = await response.json()
+      clearInterval(interval)
+      setProgress(100)
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to process request')
+      }
+
+      setAnswer(data.answer)
+      setStatus({ type: 'success', message: 'Got an answer from your PDF!' })
+    } catch (err) {
+      setStatus({ type: 'error', message: err.message || 'Something went wrong.' })
+    } finally {
+      setLoading(false)
+      setTimeout(() => setProgress(0), 1000)
+    }
+  }
+
+  // Auto-hide success/info messages
+  useEffect(() => {
+    if (status?.type !== 'error') {
+      const timer = setTimeout(() => setStatus(null), 4000)
+      return () => clearTimeout(timer)
+    }
+  }, [status])
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 py-10 px-4">
+      <div className="max-w-3xl mx-auto">
+        {/* Header */}
+        <div className="text-center mb-10">
+          <h1 className="text-4xl font-bold text-gray-900 flex justify-center items-center gap-2">
+            <FileText className="text-blue-600 w-8 h-8" />
+            PDF Q&A Assistant
+          </h1>
+          <p className="text-gray-600 mt-2">
+            Upload a PDF and ask any question about its contents
+          </p>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+        {/* Card */}
+        <div className="bg-white rounded-2xl shadow-lg p-6 space-y-6 border border-gray-100">
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* File Upload */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Upload PDF (max 5MB)
+              </label>
+              <div className="flex items-center gap-3 border border-gray-300 rounded-lg p-3 hover:bg-gray-50 transition">
+                <Upload className="text-blue-600 w-5 h-5" />
+                <input
+                  type="file"
+                  accept=".pdf"
+                  onChange={handleFileChange}
+                  className="text-sm text-gray-600 cursor-pointer"
+                />
+              </div>
+              {file && (
+                <p className="mt-2 text-sm text-green-600 flex items-center gap-1">
+                  <CheckCircle2 className="w-4 h-4" /> {file.name}
+                </p>
+              )}
+            </div>
+
+            {/* Question Input */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Your Question
+              </label>
+              <input
+                type="text"
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder="e.g. Summarize the key findings..."
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+              />
+            </div>
+
+            {/* Progress Bar */}
+            {loading && (
+              <div>
+                <div className="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden">
+                  <div
+                    className="bg-blue-600 h-2.5 transition-all duration-300"
+                    style={{ width: `${progress}%` }}
+                  ></div>
+                </div>
+                <p className="text-sm text-gray-500 mt-2 flex items-center gap-1">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Processing your PDF...
+                </p>
+              </div>
+            )}
+
+            {/* Button */}
+            <button
+              type="submit"
+              disabled={loading}
+              className={`w-full flex justify-center items-center gap-2 py-2.5 px-4 rounded-lg text-white font-medium shadow-md transition ${
+                loading
+                  ? 'bg-blue-400 cursor-not-allowed'
+                  : 'bg-blue-600 hover:bg-blue-700'
+              }`}
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Processing...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4" /> Ask Question
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Status Message */}
+          {status && (
+            <div
+              className={`flex items-center gap-2 mt-4 text-sm font-medium px-3 py-2 rounded-lg ${
+                status.type === 'success'
+                  ? 'bg-green-50 text-green-700 border border-green-200'
+                  : status.type === 'error'
+                  ? 'bg-red-50 text-red-700 border border-red-200'
+                  : 'bg-blue-50 text-blue-700 border border-blue-200'
+              }`}
+            >
+              {status.type === 'error' ? (
+                <AlertTriangle className="w-4 h-4" />
+              ) : status.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4" />
+              ) : (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              )}
+              {status.message}
+            </div>
+          )}
+        </div>
+
+        {/* Answer */}
+        {answer && (
+          <div className="mt-8 bg-white rounded-2xl shadow-md p-6 border border-gray-100">
+            <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2 mb-3">
+              <CheckCircle2 className="text-green-600 w-5 h-5" />
+              Answer
+            </h3>
+            <p className="text-gray-700 whitespace-pre-wrap leading-relaxed">
+              {answer}
+            </p>
+          </div>
+        )}
+      </div>
     </div>
-  );
+  )
 }
